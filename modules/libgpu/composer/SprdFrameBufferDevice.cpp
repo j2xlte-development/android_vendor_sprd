@@ -24,6 +24,7 @@
 #include "SprdFrameBufferDevice.h"
 #include "MemoryHeapIon.h"
 #include "SprdDisplayDevice.h"
+#include <linux/fb.h>
 
 using namespace android;
 
@@ -327,10 +328,23 @@ int SprdFrameBufferDevice::EventControl(int DisplayType, int event,
 }
 
 int SprdFrameBufferDevice::Blank(int DisplayType, bool enabled) {
-  int ret = -1;
-  int sprdMode = -1;
+  if (DisplayType != DISPLAY_PRIMARY) {
+    return 0;
+  }
 
-  return ret;
+  if (mFBDInfo == NULL || mFBDInfo->fd < 0) {
+    return -ENODEV;
+  }
+
+  const int mode = enabled ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK;
+
+  if (ioctl(mFBDInfo->fd, FBIOBLANK, mode) < 0) {
+    const int error = errno;
+    ALOGE("SprdFrameBufferDevice::Blank: FBIOBLANK mode %d failed: %d", mode, error);
+    return -error;
+  }
+
+  return 0;
 }
 
 int SprdFrameBufferDevice::SetPowerMode(int disp, int mode) {
